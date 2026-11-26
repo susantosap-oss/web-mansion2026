@@ -558,11 +558,11 @@ export function formatPrice(price: number): string {
   if (!price || price === 0) return 'Harga Nego'
   if (price >= 1_000_000_000) {
     const m = price / 1_000_000_000
-    return `Rp ${m % 1 === 0 ? m.toFixed(0) : m.toFixed(1).replace('.0','')} M`
+    return `Rp ${parseFloat(m.toFixed(2))} M`
   }
   if (price >= 1_000_000) {
     const j = price / 1_000_000
-    return `Rp ${j % 1 === 0 ? j.toFixed(0) : j.toFixed(1).replace('.0','')} Jt`
+    return `Rp ${parseFloat(j.toFixed(2))} Jt`
   }
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(price)
 }
