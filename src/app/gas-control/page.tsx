@@ -11,7 +11,7 @@ interface StatusData {
   error?: string
 }
 
-type ActionResult = { type: 'ok' | 'err'; text: string }
+type ActionResult = { type: 'ok' | 'warn' | 'err'; text: string; gasEditorLink?: boolean }
 
 function StatusBadge({ ok, label }: { ok: boolean; label: string }) {
   return (
@@ -78,13 +78,26 @@ export default function GasControlMobilePage() {
         })
         if (data.success) await call('status')
       } else if (action === 'reinit') {
-        const gasOk = data.gas?.success === true
-        setResult({
-          type: gasOk ? 'ok' : 'err',
-          text: gasOk
-            ? 'Triggers berhasil di-reinit. onEdit + daily trigger aktif.'
-            : `GAS error: ${data.gas?.error || 'Reinit gagal — coba manual di GAS Editor'}`,
-        })
+        const gasOk          = data.gas?.success === true
+        const needsManualFix = data.gas?.needsManualFix === true
+        const revalidated    = data.gas?.revalidated === true
+
+        if (!gasOk) {
+          setResult({ type: 'err', text: `GAS error: ${data.gas?.error || 'Reinit gagal'}` })
+        } else if (needsManualFix) {
+          setResult({
+            type: 'warn',
+            text: revalidated
+              ? 'Data web sudah di-sync ✓ — tapi triggers tidak aktif, perubahan sheet tidak akan auto-update. Jalankan createAllTriggers dari GAS editor.'
+              : 'Triggers tidak aktif — jalankan createAllTriggers dari GAS editor.',
+            gasEditorLink: true,
+          })
+        } else {
+          setResult({
+            type: 'ok',
+            text: `Triggers aktif & web sudah di-sync — ${new Date().toLocaleTimeString('id-ID')}`,
+          })
+        }
         if (data.success) await call('status')
       }
 
@@ -217,13 +230,27 @@ export default function GasControlMobilePage() {
 
             {/* Result */}
             {result && (
-              <div className={`rounded-2xl px-4 py-4 text-sm font-medium leading-relaxed ${
-                result.type === 'ok'
-                  ? 'bg-green-50 text-green-700 border border-green-200'
-                  : 'bg-red-50 text-red-700 border border-red-200'
+              <div className={`rounded-2xl px-4 py-4 text-sm font-medium leading-relaxed space-y-2 ${
+                result.type === 'ok'   ? 'bg-green-50 text-green-700 border border-green-200'
+                : result.type === 'warn' ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                : 'bg-red-50 text-red-700 border border-red-200'
               }`}>
-                <span className="text-base mr-1">{result.type === 'ok' ? '✅' : '❌'}</span>
-                {result.text}
+                <p>
+                  <span className="text-base mr-1">
+                    {result.type === 'ok' ? '✅' : result.type === 'warn' ? '⚠️' : '❌'}
+                  </span>
+                  {result.text}
+                </p>
+                {result.gasEditorLink && (
+                  <a
+                    href="https://script.google.com/home/projects/141ijh2ccqTFaTmSJUjcg6UhFkz0duDOQcDCqiD2uA9AfE9rHbxEyi3TJ/edit"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 mt-1 px-3 py-2 bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold rounded-xl text-xs transition-colors"
+                  >
+                    🔗 Buka GAS Editor → Run → createAllTriggers
+                  </a>
+                )}
               </div>
             )}
 

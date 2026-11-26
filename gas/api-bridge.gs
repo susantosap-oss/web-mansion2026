@@ -216,10 +216,25 @@ function doGet(e) {
         })
 
       case 'reinitTriggers':
-        createAllTriggers()
+        // ScriptApp.newTrigger() TIDAK bisa dipanggil dari doGet anonymous — Google tidak grant
+        // scope script.scriptapp untuk anonymous web app request, sehingga selalu auth error.
+        // Yang bisa dilakukan dari sini: sync data web via revalidate, lalu return trigger status.
+        notifyRevalidate('all')
+        var rTrgs    = ScriptApp.getProjectTriggers()
+        var rInfo    = rTrgs.map(function(t) {
+          return { handler: t.getHandlerFunction(), source: t.getTriggerSource().toString() }
+        })
+        var rHealthy = rTrgs.length >= 2
         return resp({
-          success: true,
-          message: 'Triggers berhasil di-reinit. onEdit + daily aktif.',
+          success:        true,
+          revalidated:    true,
+          count:          rTrgs.length,
+          healthy:        rHealthy,
+          triggers:       rInfo,
+          needsManualFix: !rHealthy,
+          message: rHealthy
+            ? 'Web sudah di-sync. Semua triggers aktif.'
+            : 'Web sudah di-sync. Triggers tidak aktif — jalankan createAllTriggers dari GAS editor.',
         })
 
       default:
@@ -618,11 +633,18 @@ function createChangeTrigger() {
   Logger.log('✅ Trigger onEdit → onSheetChange berhasil dipasang')
 }
 
-// Trigger harian: revalidate semua data agar cache web selalu segar
-// Dipasang oleh createAllTriggers() — tidak perlu dijalankan manual
+// Trigger harian: revalidate semua data + self-heal onEdit trigger jika expired
 function dailyRevalidate() {
-  Logger.log('[Daily] Revalidate semua data...')
+  // Self-heal: recreate onEdit trigger jika expired atau terhapus
+  var trgs      = ScriptApp.getProjectTriggers()
+  var hasOnEdit = trgs.some(function(t) { return t.getHandlerFunction() === 'onSheetChange' })
+  if (!hasOnEdit) {
+    var ss = SpreadsheetApp.openById(SHEET_ID)
+    ScriptApp.newTrigger('onSheetChange').forSpreadsheet(ss).onEdit().create()
+    Logger.log('[Daily] ⚠️ onEdit trigger expired — recreated otomatis')
+  }
   notifyRevalidate('all')
+  Logger.log('[Daily] ✅ Revalidate selesai')
 }
 
 // ── SETUP SEMUA TRIGGER — Jalankan SEKALI dari GAS editor ────
