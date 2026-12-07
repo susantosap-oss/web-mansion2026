@@ -7,8 +7,17 @@ import Pagination from '@/components/ui/Pagination'
 const PER_PAGE = 15
 type PriceRange = 'semua' | 'below' | 'above'
 
+const HARGA_RANGES: { value: PriceRange; label: string }[] = [
+  { value: 'semua', label: 'Semua Harga' },
+  { value: 'below', label: '< 1 Milyar' },
+  { value: 'above', label: '> 1 Milyar' },
+]
+
+const SELECT_CLS = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400'
+const LABEL_CLS  = 'block text-xs text-gray-500 font-medium mb-1'
+
 export default function ProjectsClient({ projects }: { projects: Project[] }) {
-  const [activeCity, setActiveCity] = useState<string>('Semua')
+  const [activeCity,       setActiveCity]       = useState('')
   const [activePriceRange, setActivePriceRange] = useState<PriceRange>('semua')
   const [page, setPage] = useState(1)
   const resetPage = () => setPage(1)
@@ -16,11 +25,11 @@ export default function ProjectsClient({ projects }: { projects: Project[] }) {
   const cities = useMemo(() => {
     const set = new Set<string>()
     projects.forEach(p => { if (p.city) set.add(p.city) })
-    return ['Semua', ...Array.from(set).sort()]
+    return Array.from(set).sort()
   }, [projects])
 
   const cityFiltered = useMemo(() =>
-    activeCity === 'Semua' ? projects : projects.filter(p => p.city === activeCity),
+    activeCity ? projects.filter(p => p.city === activeCity) : projects,
     [projects, activeCity]
   )
 
@@ -32,59 +41,50 @@ export default function ProjectsClient({ projects }: { projects: Project[] }) {
 
   const totalPages = Math.ceil(filtered.length / PER_PAGE)
   const paginated  = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE)
+  const hasFilter  = activeCity || activePriceRange !== 'semua'
+
+  function reset() { setActiveCity(''); setActivePriceRange('semua'); resetPage() }
 
   return (
     <>
-      {/* City Tabs */}
-      {cities.length > 2 && (
-        <div className="flex flex-wrap gap-3 mb-4">
-          {cities.map(city => (
-            <button
-              key={city}
-              onClick={() => { setActiveCity(city); resetPage() }}
-              className={`px-4 py-2 rounded-full text-sm font-semibold border transition-all whitespace-nowrap ${
-                activeCity === city
-                  ? 'bg-primary-900 text-white border-primary-900'
-                  : 'border-gray-200 text-gray-600 hover:border-primary-300 bg-white'
-              }`}
-            >
-              {city}
-              {city !== 'Semua' && (
-                <span className={`ml-1.5 text-xs px-1.5 py-0.5 rounded-full ${
-                  activeCity === city ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'
-                }`}>
-                  {projects.filter(p => p.city === city).length}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-      )}
+      {/* Filter Bar */}
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-6">
+        <div className="flex flex-wrap gap-3 items-end">
+          {cities.length > 0 && (
+            <div className="flex-1 min-w-[150px]">
+              <label className={LABEL_CLS}>Kota</label>
+              <select value={activeCity} onChange={e => { setActiveCity(e.target.value); resetPage() }} className={SELECT_CLS}>
+                <option value="">Semua Kota</option>
+                {cities.map(c => (
+                  <option key={c} value={c}>{c} ({projects.filter(p => p.city === c).length})</option>
+                ))}
+              </select>
+            </div>
+          )}
 
-      {/* Price Range Tabs */}
-      <div className="flex flex-wrap gap-3 mb-8">
-        {([
-          ['semua', 'Semua Harga', cityFiltered.length],
-          ['below', '< 1 Milyar', cityFiltered.filter(p => p.priceMin < 1_000_000_000).length],
-          ['above', '> 1 Milyar', cityFiltered.filter(p => p.priceMin >= 1_000_000_000).length],
-        ] as [PriceRange, string, number][]).map(([value, label, count]) => (
-          <button
-            key={value}
-            onClick={() => { setActivePriceRange(value); resetPage() }}
-            className={`px-4 py-2 rounded-full text-sm font-semibold border transition-all whitespace-nowrap ${
-              activePriceRange === value
-                ? 'bg-gold text-primary-900 border-gold'
-                : 'border-gray-200 text-gray-600 hover:border-gold bg-white'
-            }`}
-          >
-            {label}
-            <span className={`ml-1.5 text-xs px-1.5 py-0.5 rounded-full ${
-              activePriceRange === value ? 'bg-primary-900/20 text-primary-900' : 'bg-gray-100 text-gray-500'
-            }`}>
-              {count}
-            </span>
-          </button>
-        ))}
+          <div className="flex-1 min-w-[150px]">
+            <label className={LABEL_CLS}>Harga</label>
+            <select value={activePriceRange} onChange={e => { setActivePriceRange(e.target.value as PriceRange); resetPage() }} className={SELECT_CLS}>
+              {HARGA_RANGES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+            </select>
+          </div>
+
+          {hasFilter && (
+            <button onClick={reset}
+              className="px-4 py-2 text-sm font-semibold text-red-600 border border-red-200 rounded-lg hover:bg-red-50 transition-colors whitespace-nowrap self-end">
+              ✕ Reset
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Count */}
+      <div className="mb-6">
+        <p className="text-sm text-gray-500">
+          {filtered.length} proyek ditemukan
+          {hasFilter && ` (dari ${projects.length} total)`}
+          {totalPages > 1 && ` — halaman ${page} dari ${totalPages}`}
+        </p>
       </div>
 
       {/* Grid */}
@@ -98,10 +98,10 @@ export default function ProjectsClient({ projects }: { projects: Project[] }) {
       ) : (
         <div className="text-center py-20 text-gray-400">
           <div className="text-6xl mb-4">🏗</div>
-          <p>Tidak ada proyek {activePriceRange !== 'semua'
-            ? `dengan harga ${activePriceRange === 'below' ? '< 1 Milyar' : '> 1 Milyar'}`
-            : `di ${activeCity}`}
-          </p>
+          <p className="mb-4">Tidak ada proyek yang sesuai filter</p>
+          {hasFilter && (
+            <button onClick={reset} className="btn-primary mt-2">Lihat Semua Proyek</button>
+          )}
         </div>
       )}
     </>

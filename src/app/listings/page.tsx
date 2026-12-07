@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getListings } from '@/lib/sheets'
 import ListingsGrid from '@/components/property/ListingsGrid'
-import CityFilter from '@/components/property/CityFilter'
+import ListingsFilterBar from '@/components/property/ListingsFilterBar'
 import WhatsAppButton from '@/components/ui/WhatsAppButton'
 import { getSession } from '@/lib/auth'
 
@@ -92,29 +92,7 @@ export default async function ListingsPage({
     ? allListings.filter(l => l.price >= 1_000_000_000)
     : allListings
 
-  const belowCount = allListings.filter(l => l.price < 1_000_000_000).length
-  const aboveCount = allListings.filter(l => l.price >= 1_000_000_000).length
-
   const title = type === 'Sale' ? 'Properti Dijual' : type === 'Rent' ? 'Properti Disewa' : 'Semua Listing'
-
-  function tabUrl(params: { type?: string; propertyType?: string }) {
-    const p = new URLSearchParams()
-    if (params.type) p.set('type', params.type)
-    if (params.propertyType) p.set('propertyType', params.propertyType)
-    if (city) p.set('city', city)
-    const q = p.toString()
-    return q ? `/listings?${q}` : '/listings'
-  }
-
-  function priceUrl(pr?: string) {
-    const p = new URLSearchParams()
-    if (type) p.set('type', type)
-    if (propertyType) p.set('propertyType', propertyType)
-    if (city) p.set('city', city)
-    if (pr) p.set('priceRange', pr)
-    const q = p.toString()
-    return q ? `/listings?${q}` : '/listings'
-  }
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -156,61 +134,10 @@ export default async function ListingsPage({
             <p className="text-gray-500 mt-2">{listings.length} properti ditemukan</p>
           </div>
 
-          {/* Type Tabs: Semua / Dijual / Disewa */}
-          <div className="flex flex-wrap gap-3 mb-3">
-            {([
-              { label: 'Semua',  t: undefined },
-              { label: 'Dijual', t: 'Sale' },
-              { label: 'Disewa', t: 'Rent' },
-            ] as { label: string; t?: string }[]).map(({ label, t }) => {
-              const href = tabUrl({ type: t, propertyType })
-              const isActive = t ? type === t : !type
-              return (
-                <Link key={label} href={href}
-                  className={`px-4 py-2 rounded-full text-sm font-semibold border transition-all ${isActive ? 'bg-primary-900 text-white border-primary-900' : 'border-gray-200 text-gray-600 hover:border-primary-300 bg-white'}`}>
-                  {label}
-                </Link>
-              )
-            })}
-            {['Rumah', 'Apartemen', 'Ruko', 'Kavling', 'Gudang'].map(pt => (
-              <Link key={pt} href={tabUrl({ type, propertyType: pt })}
-                className={`px-4 py-2 rounded-full text-sm font-semibold border transition-all ${propertyType === pt ? 'bg-gold text-primary-900 border-gold' : 'border-gray-200 text-gray-600 hover:border-gold bg-white'}`}>
-                {pt}
-              </Link>
-            ))}
-          </div>
-
-          {/* Kota Filter */}
-          <div className="flex flex-wrap items-center gap-3 mb-3">
-            <CityFilter cities={uniqueCities} currentCity={city || ''} />
-          </div>
-
-          {/* Price Range Tabs */}
-          <div className="flex flex-wrap gap-3 mb-8">
-            {([
-              ['', 'Semua Harga', allListings.length],
-              ['below', '< 1 Milyar', belowCount],
-              ['above', '> 1 Milyar', aboveCount],
-            ] as [string, string, number][]).map(([value, label, count]) => {
-              const href = priceUrl(value || undefined)
-              const isActive = value === '' ? !priceRange : priceRange === value
-              return (
-                <Link key={value || 'semua'} href={href}
-                  className={`px-4 py-2 rounded-full text-sm font-semibold border transition-all whitespace-nowrap ${
-                    isActive
-                      ? 'bg-gold text-primary-900 border-gold'
-                      : 'border-gray-200 text-gray-600 hover:border-gold bg-white'
-                  }`}>
-                  {label}
-                  <span className={`ml-1.5 text-xs px-1.5 py-0.5 rounded-full ${
-                    isActive ? 'bg-primary-900/20 text-primary-900' : 'bg-gray-100 text-gray-500'
-                  }`}>
-                    {count}
-                  </span>
-                </Link>
-              )
-            })}
-          </div>
+          <ListingsFilterBar
+            cities={uniqueCities}
+            current={{ type, propertyType, city, priceRange }}
+          />
 
           <ListingsGrid listings={listings} isAdmin={isAdmin}/>
 
