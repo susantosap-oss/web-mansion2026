@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getListings } from '@/lib/sheets'
 import ListingsGrid from '@/components/property/ListingsGrid'
+import CityFilter from '@/components/property/CityFilter'
 import WhatsAppButton from '@/components/ui/WhatsAppButton'
 import { getSession } from '@/lib/auth'
 
@@ -26,7 +27,12 @@ export async function generateMetadata({
   const type        = searchParams.type        as string | undefined
   const propertyType = searchParams.propertyType as string | undefined
   const priceRange  = searchParams.priceRange  as string | undefined
-  const allListings = await getListings({ type: type as 'Sale' | 'Rent', propertyType })
+  const city        = searchParams.city        as string | undefined
+  const all = await getListings()
+  let allListings = all
+  if (type)         allListings = allListings.filter(l => l.type === type)
+  if (propertyType) allListings = allListings.filter(l => l.propertyType === propertyType)
+  if (city)         allListings = allListings.filter(l => l.city === city)
   const count = priceRange === 'below'
     ? allListings.filter(l => l.price < 1_000_000_000).length
     : priceRange === 'above'
@@ -65,13 +71,20 @@ export async function generateMetadata({
 export default async function ListingsPage({
   searchParams,
 }: {
-  searchParams: { type?: string; propertyType?: string; priceRange?: string }
+  searchParams: { type?: string; propertyType?: string; priceRange?: string; city?: string }
 }) {
-  const { type, propertyType, priceRange } = searchParams
+  const { type, propertyType, priceRange, city } = searchParams
   let session = null
   try { session = getSession() } catch {}
   const isAdmin = session?.role === 'superadmin' || session?.role === 'admin'
-  const allListings = await getListings({ type: type as 'Sale' | 'Rent', propertyType })
+
+  const all = await getListings()
+  const uniqueCities = [...new Set(all.map(l => l.city).filter(Boolean))].sort()
+
+  let allListings = all
+  if (type)         allListings = allListings.filter(l => l.type === type)
+  if (propertyType) allListings = allListings.filter(l => l.propertyType === propertyType)
+  if (city)         allListings = allListings.filter(l => l.city === city)
 
   const listings = priceRange === 'below'
     ? allListings.filter(l => l.price < 1_000_000_000)
@@ -84,10 +97,20 @@ export default async function ListingsPage({
 
   const title = type === 'Sale' ? 'Properti Dijual' : type === 'Rent' ? 'Properti Disewa' : 'Semua Listing'
 
+  function tabUrl(params: { type?: string; propertyType?: string }) {
+    const p = new URLSearchParams()
+    if (params.type) p.set('type', params.type)
+    if (params.propertyType) p.set('propertyType', params.propertyType)
+    if (city) p.set('city', city)
+    const q = p.toString()
+    return q ? `/listings?${q}` : '/listings'
+  }
+
   function priceUrl(pr?: string) {
     const p = new URLSearchParams()
     if (type) p.set('type', type)
     if (propertyType) p.set('propertyType', propertyType)
+    if (city) p.set('city', city)
     if (pr) p.set('priceRange', pr)
     const q = p.toString()
     return q ? `/listings?${q}` : '/listings'
@@ -135,18 +158,31 @@ export default async function ListingsPage({
 
           {/* Type Tabs: Semua / Dijual / Disewa */}
           <div className="flex flex-wrap gap-3 mb-3">
-            {[['Semua', '/listings'], ['Dijual', '/listings?type=Sale'], ['Disewa', '/listings?type=Rent']].map(([label, href]) => (
-              <Link key={href as string} href={href as string}
-                className={`px-4 py-2 rounded-full text-sm font-semibold border transition-all ${(href === '/listings' && !type) || (href as string).includes(type || 'XX') ? 'bg-primary-900 text-white border-primary-900' : 'border-gray-200 text-gray-600 hover:border-primary-300 bg-white'}`}>
-                {label}
-              </Link>
-            ))}
+            {([
+              { label: 'Semua',  t: undefined },
+              { label: 'Dijual', t: 'Sale' },
+              { label: 'Disewa', t: 'Rent' },
+            ] as { label: string; t?: string }[]).map(({ label, t }) => {
+              const href = tabUrl({ type: t, propertyType })
+              const isActive = t ? type === t : !type
+              return (
+                <Link key={label} href={href}
+                  className={`px-4 py-2 rounded-full text-sm font-semibold border transition-all ${isActive ? 'bg-primary-900 text-white border-primary-900' : 'border-gray-200 text-gray-600 hover:border-primary-300 bg-white'}`}>
+                  {label}
+                </Link>
+              )
+            })}
             {['Rumah', 'Apartemen', 'Ruko', 'Kavling', 'Gudang'].map(pt => (
-              <Link key={pt} href={`/listings${type ? `?type=${type}&` : '?'}propertyType=${pt}`}
+              <Link key={pt} href={tabUrl({ type, propertyType: pt })}
                 className={`px-4 py-2 rounded-full text-sm font-semibold border transition-all ${propertyType === pt ? 'bg-gold text-primary-900 border-gold' : 'border-gray-200 text-gray-600 hover:border-gold bg-white'}`}>
                 {pt}
               </Link>
             ))}
+          </div>
+
+          {/* Kota Filter */}
+          <div className="flex flex-wrap items-center gap-3 mb-3">
+            <CityFilter cities={uniqueCities} currentCity={city || ''} />
           </div>
 
           {/* Price Range Tabs */}
