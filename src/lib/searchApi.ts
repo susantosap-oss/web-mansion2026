@@ -7,6 +7,7 @@
 
 import type { Listing } from '@/types'
 import { formatPrice } from '@/lib/sheets'
+import { parseSpecsFromDesc } from '@/lib/parseDesc'
 
 // ── Types ──────────────────────────────────────────────────
 
@@ -106,6 +107,8 @@ const PROP_TYPE_MAP: Record<string, Listing['propertyType']> = {
 export function mapCrmToListing(r: CrmListing): Listing {
   const isRent = r.transaction_type?.toLowerCase().includes('sewa')
   const propType = PROP_TYPE_MAP[r.property_type?.toLowerCase()] || 'Rumah'
+  const desc   = r.deskripsi || ''
+  const parsed = parseSpecsFromDesc(desc)
 
   return {
     id:           r.id,
@@ -125,10 +128,10 @@ export function mapCrmToListing(r: CrmListing): Listing {
     kamarTidur:   r.kamar_tidur   || 0,
     kamarMandi:   r.kamar_mandi   || 0,
     carport:      r.garasi        || 0,
-    lantai:       r.lantai        || 1,
-    kondisi:      (r.kondisi as Listing['kondisi']) || 'Bagus',
-    sertifikat:   (r.sertifikat as Listing['sertifikat']) || 'SHM',
-    description:  r.deskripsi  || '',
+    lantai:       r.lantai      || parsed.lantai    || 0,
+    kondisi:      (r.kondisi    as Listing['kondisi'])    || parsed.kondisi    || 'Bagus',
+    sertifikat:   (r.sertifikat as Listing['sertifikat']) || parsed.sertifikat || 'SHM',
+    description:  desc,
     coverImage:   r.foto_utama || '',
     images:       r.foto_utama
                     ? [r.foto_utama, ...(r.foto_gallery || [])]

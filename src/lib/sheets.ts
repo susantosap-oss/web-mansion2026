@@ -1,5 +1,6 @@
 import { Project, Listing, Agent, News, AssetBank, SheetRow, AgentScoreWeights, DEFAULT_SCORE_WEIGHTS } from '@/types'
 import { getCached, setCached, getStaleCached } from '@/lib/gasCache'
+import { parseSpecsFromDesc } from '@/lib/parseDesc'
 
 const GAS_URL    = process.env.NEXT_PUBLIC_GAS_API_URL!
 const GAS_SECRET = process.env.GAS_API_SECRET || ''
@@ -117,6 +118,8 @@ function mapListing(row: SheetRow): Listing {
     'gudang': 'Gudang', 'warehouse': 'Gudang',
   }
   const propType = propMap[tipeProperti.toLowerCase()] || 'Rumah'
+  const desc     = str(row['Deskripsi'])
+  const parsed   = parseSpecsFromDesc(desc)
 
   return {
     id,
@@ -136,10 +139,10 @@ function mapListing(row: SheetRow): Listing {
     kamarTidur:    num(row['Kamar_Tidur']),
     kamarMandi:    num(row['Kamar_Mandi']),
     carport:       num(row['Garasi']),
-    lantai:        num(row['Lantai']) || 1,
-    kondisi:       (str(row['Kondisi']) as Listing['kondisi']) || 'Bagus',
-    sertifikat:    (str(row['Sertifikat']) as Listing['sertifikat']) || 'SHM',
-    description:   str(row['Deskripsi']),
+    lantai:        num(row['Lantai'])      || parsed.lantai    || 0,
+    kondisi:       (str(row['Kondisi'])    as Listing['kondisi'])    || parsed.kondisi    || 'Bagus',
+    sertifikat:    (str(row['Sertifikat']) as Listing['sertifikat']) || parsed.sertifikat || 'SHM',
+    description:   desc,
     coverImage:    str(row['Foto_Utama_URL']),
     images:        parseImages(row),
     agentId:       (() => {
